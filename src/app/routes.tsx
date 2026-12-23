@@ -5,9 +5,10 @@ import { AdminBooksPage } from "../features/books/pages/AdminBooksPage";
 import { StatsPage } from "../features/books/pages/StatsPage";
 import { BookDetailPage } from "../features/books/pages/BookDetailPage";
 import { BookEditorPage } from "../features/books/pages/BookEditorPage";
-import { BoardGameDetailPage } from "../features/books/pages/BoardGameDetailPage";
-import { BoardGameEditorPage } from "../features/books/pages/BoardGameEditorPage";
-import { BoardGamesPage } from "../features/books/pages/BoardGamesPage";
+import { CatalogDetailPage } from "../features/books/pages/CatalogDetailPage";
+import { CatalogEditorPage } from "../features/books/pages/CatalogEditorPage";
+import { CatalogShelfPage } from "../features/books/pages/CatalogShelfPage";
+import { CATALOG_MEDIA_LIST } from "../features/books/lib/catalogMedia";
 import { WishlistPage } from "../features/books/pages/WishlistPage";
 import { SeriesPage } from "../features/books/pages/SeriesPage";
 import { GenresPage } from "../features/books/pages/GenresPage";
@@ -24,7 +25,33 @@ import { BugInboxPage } from "../features/feedback/pages/BugInboxPage";
 import { FeedbackPage } from "../features/feedback/pages/FeedbackPage";
 import { ProfilePage } from "../features/profile/ProfilePage";
 
+// The key gives each media type its own page state when moving between shelves.
+const catalogRoutes: RouteObject[] = CATALOG_MEDIA_LIST.flatMap(
+  ({ mediaType, shelfPath, itemPath }) => [
+    {
+      path: shelfPath,
+      element: <CatalogShelfPage key={mediaType} mediaType={mediaType} />,
+      errorElement: <RouteErrorBoundary />,
+    },
+    {
+      path: `${itemPath}/:id`,
+      element: <CatalogDetailPage key={mediaType} mediaType={mediaType} />,
+      errorElement: <RouteErrorBoundary />,
+    },
+    ...[`${itemPath}/new`, `${itemPath}/:id/edit`].map((path) => ({
+      path,
+      element: (
+        <ProtectedEditorRoute>
+          <CatalogEditorPage key={mediaType} mediaType={mediaType} />
+        </ProtectedEditorRoute>
+      ),
+      errorElement: <RouteErrorBoundary />,
+    })),
+  ],
+);
+
 export const routes: RouteObject[] = [
+  ...catalogRoutes,
   {
     path: "/",
     element: <Navigate to="/view" replace />,
@@ -41,36 +68,8 @@ export const routes: RouteObject[] = [
     errorElement: <RouteErrorBoundary />,
   },
   {
-    path: "/board-games",
-    element: <BoardGamesPage />,
-    errorElement: <RouteErrorBoundary />,
-  },
-  {
     path: "/book/:id",
     element: <BookDetailPage />,
-    errorElement: <RouteErrorBoundary />,
-  },
-  {
-    path: "/board-game/:id",
-    element: <BoardGameDetailPage />,
-    errorElement: <RouteErrorBoundary />,
-  },
-  {
-    path: "/board-game/:id/edit",
-    element: (
-      <ProtectedEditorRoute>
-        <BoardGameEditorPage />
-      </ProtectedEditorRoute>
-    ),
-    errorElement: <RouteErrorBoundary />,
-  },
-  {
-    path: "/board-game/new",
-    element: (
-      <ProtectedEditorRoute>
-        <BoardGameEditorPage />
-      </ProtectedEditorRoute>
-    ),
     errorElement: <RouteErrorBoundary />,
   },
   {

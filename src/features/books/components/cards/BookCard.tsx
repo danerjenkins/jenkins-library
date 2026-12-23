@@ -16,6 +16,7 @@ import {
   Star,
 } from "lucide-react";
 import type { Book } from "../../lib/bookTypes";
+import { getCatalogMedia, getItemDetailPath } from "../../lib/catalogMedia";
 import { BOOK_FORMAT_LABELS } from "../../lib/bookTypes";
 import "./BookCard.css";
 import type { CardSize } from "../../lib/shelfViewPreferences";
@@ -254,8 +255,8 @@ export function BookCard({
       ? " [contain-intrinsic-size:320px_520px] [content-visibility:auto]"
       : ""
   }${className ? ` ${className}` : ""}`;
-  const isBoardGame = book.mediaType === "board_game";
-  const detailPath = isBoardGame ? `/board-game/${book.id}` : `/book/${book.id}`;
+  const media = getCatalogMedia(book.mediaType);
+  const detailPath = getItemDetailPath(book);
   const clickableCardClasses = clickable ? " book-card--interactive" : "";
   const ownershipStatus = book.ownershipStatus ?? "owned";
   const BadgeIcon = ownershipStatus === "wishlist" ? Heart : BookOpen;
@@ -428,14 +429,14 @@ export function BookCard({
           <div className="book-card__meta space-y-0.5 border-t border-warm-gray pt-2 text-stone-500">
             {book.genre && (
               <p className="line-clamp-1 wrap-break-word">
-                {isBoardGame ? "Category" : "Genre"}: {book.genre}
+                {media?.categoryLabel ?? "Genre"}: {book.genre}
               </p>
             )}
-            {isBoardGame && book.publisher ? (
-              <p className="line-clamp-1 wrap-break-word">Publisher: {book.publisher}</p>
+            {media && book.publisher ? (
+              <p className="line-clamp-1 wrap-break-word">{media.publisherLabel}: {book.publisher}</p>
             ) : null}
-            {isBoardGame && book.playTimeMinutes ? (
-              <p className="line-clamp-1">Play Time: {book.playTimeMinutes} min</p>
+            {media && book.playTimeMinutes ? (
+              <p className="line-clamp-1">{media.timeLabel}: {book.playTimeMinutes} min</p>
             ) : null}
             {book.format && (
               <p className="line-clamp-1">

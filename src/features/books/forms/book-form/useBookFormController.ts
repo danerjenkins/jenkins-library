@@ -13,6 +13,7 @@ import {
   createBookFormSnapshot,
   serializeBookFormSnapshot,
 } from "../../lib/bookFormState";
+import { getCatalogMedia } from "../../lib/catalogMedia";
 import type { BookFormProps, BookFormSection } from "./BookForm.types";
 
 export const unsavedChangesDefaultMessage =
@@ -41,6 +42,9 @@ export function useBookFormController(props: BookFormProps) {
     playTimeMinutes = "",
     minAge = "",
     complexity = "",
+    publishedYear = "",
+    platform = "",
+    contentRating = "",
     category = "",
     coverPhotoUrl,
     showCoverSaved,
@@ -95,6 +99,9 @@ export function useBookFormController(props: BookFormProps) {
       playTimeMinutes,
       minAge,
       complexity,
+      publishedYear,
+      platform,
+      contentRating,
       category,
     }),
     title,
@@ -147,6 +154,9 @@ export function useBookFormController(props: BookFormProps) {
         playTimeMinutes,
         minAge,
         complexity,
+        publishedYear,
+        platform,
+        contentRating,
         category,
       }),
     [
@@ -170,6 +180,9 @@ export function useBookFormController(props: BookFormProps) {
       playTimeMinutes,
       minAge,
       complexity,
+      publishedYear,
+      platform,
+      contentRating,
       category,
       title,
     ],
@@ -180,8 +193,9 @@ export function useBookFormController(props: BookFormProps) {
   );
   const baselineSnapshotRef = useRef(currentSnapshot);
 
-  const itemLabel = props.mediaType === "board_game" ? "board game" : "book";
-  const creatorLabel = props.mediaType === "board_game" ? "designer" : "author";
+  const media = getCatalogMedia(props.mediaType);
+  const itemLabel = media?.label ?? "book";
+  const creatorLabel = media?.creatorLabel.toLowerCase() ?? "author";
   const titleError =
     showValidation && !title.trim()
       ? `Add a title before you save this ${itemLabel}.`
@@ -204,9 +218,7 @@ export function useBookFormController(props: BookFormProps) {
   const submitLabel =
     saveState === "saving"
       ? "Saving..."
-      : props.mediaType === "board_game"
-        ? "Save Board Game"
-        : "Save Book";
+      : `Save ${media?.title ?? "Book"}`;
 
   const resetFormBaseline = useCallback(() => {
     baselineSnapshotRef.current = currentSnapshot;
@@ -280,7 +292,7 @@ export function useBookFormController(props: BookFormProps) {
   }, [coverUrl]);
 
   const performSearch = useCallback(async (searchTitle: string, searchAuthor: string) => {
-    if (props.mediaType === "board_game") {
+    if (media) {
       setCoverCandidates([]);
       setSearchError(null);
       return;
@@ -314,7 +326,7 @@ export function useBookFormController(props: BookFormProps) {
         setIsSearching(false);
       }
     }
-  }, [props.mediaType]);
+  }, [media]);
 
   const debouncedSearch = useMemo(
     () =>
@@ -352,7 +364,7 @@ export function useBookFormController(props: BookFormProps) {
   const performAuthorGuess = useCallback(
     async (searchTitle: string) => {
       if (
-        props.mediaType === "board_game" ||
+        media ||
         !searchTitle.trim() ||
         searchTitle.trim().length < 4 ||
         userHasEditedAuthor ||
@@ -378,7 +390,7 @@ export function useBookFormController(props: BookFormProps) {
         console.error("Failed to guess author:", error);
       }
     },
-    [author, onAuthorChange, props.mediaType, userHasEditedAuthor],
+    [author, onAuthorChange, media, userHasEditedAuthor],
   );
 
   const debouncedAuthorGuess = useMemo(
@@ -391,14 +403,14 @@ export function useBookFormController(props: BookFormProps) {
 
   useEffect(() => {
     if (
-      props.mediaType !== "board_game" &&
+      !media &&
       title.trim().length >= 4 &&
       !userHasEditedAuthor &&
       author.trim().length === 0
     ) {
       debouncedAuthorGuess(title);
     }
-  }, [author, debouncedAuthorGuess, props.mediaType, title, userHasEditedAuthor]);
+  }, [author, debouncedAuthorGuess, media, title, userHasEditedAuthor]);
 
   const handleAuthorInput = useCallback(
     (value: string) => {
@@ -440,7 +452,7 @@ export function useBookFormController(props: BookFormProps) {
 
   const performTitleSearch = useCallback(
     async (searchTitle: string) => {
-      if (props.mediaType === "board_game") {
+      if (media) {
         setTitleSuggestions([]);
         setShowSuggestions(false);
         return;
@@ -476,7 +488,7 @@ export function useBookFormController(props: BookFormProps) {
         }
       }
     },
-    [author, props.mediaType],
+    [author, media],
   );
 
   const debouncedTitleSearch = useMemo(
@@ -489,7 +501,7 @@ export function useBookFormController(props: BookFormProps) {
 
   useEffect(() => {
     if (
-      props.mediaType !== "board_game" &&
+      !media &&
       title.trim().length >= 3 &&
       (!isEditing || titleWasEdited)
     ) {
@@ -499,7 +511,7 @@ export function useBookFormController(props: BookFormProps) {
 
     setTitleSuggestions([]);
     setShowSuggestions(false);
-  }, [debouncedTitleSearch, isEditing, props.mediaType, title, titleWasEdited]);
+  }, [debouncedTitleSearch, isEditing, media, title, titleWasEdited]);
 
   const handleSuggestionSelect = useCallback(
     (suggestion: TitleSuggestion) => {

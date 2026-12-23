@@ -4,22 +4,24 @@ import { ArrowLeft } from "lucide-react";
 import {
   checkOutBook,
   deleteCurrentUserReview,
-  getBoardGameById,
+  getCatalogItemById,
   returnBook,
   updateBook,
   upsertCurrentUserReview,
 } from "../../../data/bookRepo";
 import { LoadingState } from "../../../ui/components/LoadingState";
 import type { Book } from "../lib/bookTypes";
+import { CATALOG_MEDIA, formatPlayers, type CatalogMediaType } from "../lib/catalogMedia";
 import { BookDetailContent, type MetadataSummaryItem } from "../sections/BookDetailSections";
 import { useLibrary } from "../../libraries/useLibrary";
 
-export function BoardGameDetailPage() {
+export function CatalogDetailPage({ mediaType }: { mediaType: CatalogMediaType }) {
+  const media = CATALOG_MEDIA[mediaType];
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
   const { activeMember, canEdit, members } = useLibrary();
-  const [boardGame, setBoardGame] = useState<Book | null>(null);
+  const [item, setItem] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [savingOwnership, setSavingOwnership] = useState(false);
@@ -31,41 +33,41 @@ export function BoardGameDetailPage() {
 
   useEffect(() => {
     if (!id) {
-      navigate("/board-games");
+      navigate(media.shelfPath);
       return;
     }
 
     let ignore = false;
 
-    const loadBoardGame = async () => {
+    const loadItem = async () => {
       try {
         setLoading(true);
         setErrorMessage(null);
-        const boardGameData = await getBoardGameById(id);
-        if (!boardGameData) {
-          navigate("/board-games");
+        const itemData = await getCatalogItemById(mediaType, id);
+        if (!itemData) {
+          navigate(media.shelfPath);
           return;
         }
 
         if (!ignore) {
-          setBoardGame(boardGameData);
+          setItem(itemData);
         }
       } catch (error) {
-        console.error("Failed to load board game:", error);
+        console.error("Failed to load catalog item:", error);
         setErrorMessage(
-          "Board game details could not load. Return to board games and try again.",
+          `${media.title} details could not load. Return to ${media.pluralLabel} and try again.`,
         );
       } finally {
         setLoading(false);
       }
     };
 
-    void loadBoardGame();
+    void loadItem();
 
     return () => {
       ignore = true;
     };
-  }, [id, navigate]);
+  }, [id, media, mediaType, navigate]);
 
   const dateFormatter = useMemo(
     () =>
@@ -77,54 +79,61 @@ export function BoardGameDetailPage() {
     [],
   );
 
-  const isWishlistBoardGame =
-    (boardGame?.ownershipStatus ?? "owned") === "wishlist";
+  const isWishlistItem =
+    (item?.ownershipStatus ?? "owned") === "wishlist";
 
   const metadataSummary = useMemo<MetadataSummaryItem[]>(() => {
-    if (!boardGame) {
+    if (!item) {
       return [];
     }
 
     const items: MetadataSummaryItem[] = [];
 
-    if (boardGame.publisher) {
-      items.push({ label: "Publisher", value: boardGame.publisher });
+    if (item.platform) {
+      items.push({ label: "Platform", value: item.platform });
     }
 
-    if (boardGame.minPlayers && boardGame.maxPlayers) {
+    if (item.publisher) {
+      items.push({ label: media.publisherLabel, value: item.publisher });
+    }
+
+    if (item.publishedYear) {
+      items.push({ label: "Released", value: String(item.publishedYear) });
+    }
+
+    const players = formatPlayers(item);
+    if (players) {
+      items.push({ label: "Players", value: players });
+    }
+
+    if (item.playTimeMinutes) {
       items.push({
-        label: "Players",
-        value:
-          boardGame.minPlayers === boardGame.maxPlayers
-            ? String(boardGame.minPlayers)
-            : `${boardGame.minPlayers}-${boardGame.maxPlayers}`,
+        label: media.timeLabel,
+        value: `${item.playTimeMinutes} min`,
       });
     }
 
-    if (boardGame.playTimeMinutes) {
+    if (item.contentRating) {
+      items.push({ label: "Rated", value: item.contentRating });
+    }
+
+    if (item.minAge !== null && item.minAge !== undefined) {
+      items.push({ label: "Ages", value: `${item.minAge}+` });
+    }
+
+    if (item.complexity !== null && item.complexity !== undefined) {
+      items.push({ label: "Complexity", value: `${item.complexity}/5` });
+    }
+
+    if (item.category ?? item.genre) {
       items.push({
-        label: "Play Time",
-        value: `${boardGame.playTimeMinutes} min`,
-      });
-    }
-
-    if (boardGame.minAge !== null && boardGame.minAge !== undefined) {
-      items.push({ label: "Ages", value: `${boardGame.minAge}+` });
-    }
-
-    if (boardGame.complexity !== null && boardGame.complexity !== undefined) {
-      items.push({ label: "Complexity", value: `${boardGame.complexity}/5` });
-    }
-
-    if (boardGame.category ?? boardGame.genre) {
-      items.push({
-        label: "Category",
-        value: boardGame.category ?? boardGame.genre ?? "",
+        label: media.categoryLabel,
+        value: item.category ?? item.genre ?? "",
       });
     }
 
     return items;
-  }, [boardGame]);
+  }, [item, media]);
 
   const handleBackNavigation = () => {
     const historyState = window.history.state as { idx?: number } | null;
@@ -143,29 +152,29 @@ export function BoardGameDetailPage() {
       return;
     }
 
-    navigate("/board-games");
+    navigate(media.shelfPath);
   };
 
   const handleOwnershipChange = async (
     nextOwnershipStatus: "owned" | "wishlist",
   ) => {
-    if (!boardGame || !canEdit) return;
+    if (!item || !canEdit) return;
 
-    const previousBoardGame = boardGame;
-    const nextBoardGame = { ...boardGame, ownershipStatus: nextOwnershipStatus };
+    const previousItem = item;
+    const nextItem = { ...item, ownershipStatus: nextOwnershipStatus };
 
-    setBoardGame(nextBoardGame);
+    setItem(nextItem);
     setSavingOwnership(true);
     setOwnershipError(null);
 
     try {
-      const updatedBoardGame = await updateBook(boardGame.id, {
+      const updatedItem = await updateBook(item.id, {
         ownershipStatus: nextOwnershipStatus,
       });
-      setBoardGame(updatedBoardGame);
+      setItem(updatedItem);
     } catch (error) {
-      console.error("Failed to update board game ownership:", error);
-      setBoardGame(previousBoardGame);
+      console.error("Failed to update catalog item ownership:", error);
+      setItem(previousItem);
       setOwnershipError("Ownership could not be saved. Try again.");
     } finally {
       setSavingOwnership(false);
@@ -173,17 +182,17 @@ export function BoardGameDetailPage() {
   };
 
   const handleReviewSave = async (rating: number, review: string) => {
-    if (!boardGame || !activeMember) return;
+    if (!item || !activeMember) return;
 
     setSavingReview(true);
     setReviewError(null);
 
     try {
-      await upsertCurrentUserReview(boardGame.id, rating, review);
-      const updatedBoardGame = await getBoardGameById(boardGame.id);
-      setBoardGame(updatedBoardGame ?? boardGame);
+      await upsertCurrentUserReview(item.id, rating, review);
+      const updatedItem = await getCatalogItemById(mediaType, item.id);
+      setItem(updatedItem ?? item);
     } catch (error) {
-      console.error("Failed to save board game review:", error);
+      console.error("Failed to save catalog item review:", error);
       setReviewError("Review could not be saved. Try again.");
     } finally {
       setSavingReview(false);
@@ -191,17 +200,17 @@ export function BoardGameDetailPage() {
   };
 
   const handleReviewDelete = async () => {
-    if (!boardGame || !activeMember) return;
+    if (!item || !activeMember) return;
 
     setSavingReview(true);
     setReviewError(null);
 
     try {
-      await deleteCurrentUserReview(boardGame.id);
-      const updatedBoardGame = await getBoardGameById(boardGame.id);
-      setBoardGame(updatedBoardGame ?? boardGame);
+      await deleteCurrentUserReview(item.id);
+      const updatedItem = await getCatalogItemById(mediaType, item.id);
+      setItem(updatedItem ?? item);
     } catch (error) {
-      console.error("Failed to delete board game review:", error);
+      console.error("Failed to delete catalog item review:", error);
       setReviewError("Review could not be deleted. Try again.");
     } finally {
       setSavingReview(false);
@@ -215,21 +224,21 @@ export function BoardGameDetailPage() {
     borrowerMemberId: string | null;
     borrowerName: string;
   }) => {
-    if (!boardGame || !canEdit) return;
+    if (!item || !canEdit) return;
 
     setSavingCheckout(true);
     setCheckoutError(null);
 
     try {
       await checkOutBook({
-        bookId: boardGame.id,
+        bookId: item.id,
         borrowerMemberId,
         borrowerName,
       });
-      const updatedBoardGame = await getBoardGameById(boardGame.id);
-      setBoardGame(updatedBoardGame ?? boardGame);
+      const updatedItem = await getCatalogItemById(mediaType, item.id);
+      setItem(updatedItem ?? item);
     } catch (error) {
-      console.error("Failed to check out board game:", error);
+      console.error("Failed to check out catalog item:", error);
       setCheckoutError("Checkout could not be saved. Try again.");
     } finally {
       setSavingCheckout(false);
@@ -237,17 +246,17 @@ export function BoardGameDetailPage() {
   };
 
   const handleReturnBook = async () => {
-    if (!boardGame?.activeCheckout || !canEdit) return;
+    if (!item?.activeCheckout || !canEdit) return;
 
     setSavingCheckout(true);
     setCheckoutError(null);
 
     try {
-      await returnBook(boardGame.activeCheckout.id);
-      const updatedBoardGame = await getBoardGameById(boardGame.id);
-      setBoardGame(updatedBoardGame ?? { ...boardGame, activeCheckout: null });
+      await returnBook(item.activeCheckout.id);
+      const updatedItem = await getCatalogItemById(mediaType, item.id);
+      setItem(updatedItem ?? { ...item, activeCheckout: null });
     } catch (error) {
-      console.error("Failed to return board game:", error);
+      console.error("Failed to return catalog item:", error);
       setCheckoutError("Return could not be saved. Try again.");
     } finally {
       setSavingCheckout(false);
@@ -258,7 +267,7 @@ export function BoardGameDetailPage() {
     return (
       <div className="mx-auto flex min-h-[50vh] max-w-5xl items-center justify-center px-4">
         <LoadingState
-          title="Loading Board Game Details"
+          title={`Loading ${media.title} Details`}
           description="Fetching the record, image, and game controls."
           variant="detail"
           className="w-full"
@@ -267,7 +276,7 @@ export function BoardGameDetailPage() {
     );
   }
 
-  if (errorMessage || !boardGame) {
+  if (errorMessage || !item) {
     return (
       <div className="space-y-4">
         <button
@@ -283,7 +292,7 @@ export function BoardGameDetailPage() {
           role="alert"
         >
           {errorMessage ??
-            "Board game not found. Return to board games and choose another game."}
+            `${media.title} not found. Return to ${media.pluralLabel} and choose another.`}
         </div>
       </div>
     );
@@ -292,14 +301,14 @@ export function BoardGameDetailPage() {
   return (
     <BookDetailContent
       key={[
-        boardGame.id,
-        boardGame.currentUserReview?.updatedAt ?? "no-review",
-        boardGame.activeCheckout?.id ?? "no-checkout",
+        item.id,
+        item.currentUserReview?.updatedAt ?? "no-review",
+        item.activeCheckout?.id ?? "no-checkout",
       ].join(":")}
-      book={boardGame}
+      book={item}
       canEdit={canEdit}
-      isWishlistBook={isWishlistBoardGame}
-      backLabel="Back to Board Games"
+      isWishlistBook={isWishlistItem}
+      backLabel={`Back to ${media.pluralTitle}`}
       metadataSummary={metadataSummary}
       queuedReaders={{}}
       members={members}

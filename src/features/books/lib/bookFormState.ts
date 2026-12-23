@@ -20,6 +20,9 @@ export interface BookFormSnapshot {
   playTimeMinutes: string;
   minAge: string;
   complexity: string;
+  publishedYear: string;
+  platform: string;
+  contentRating: string;
   category: string;
 }
 
@@ -54,6 +57,9 @@ export function createBookFormSnapshot(
     playTimeMinutes: normalizeText(snapshot.playTimeMinutes),
     minAge: normalizeText(snapshot.minAge),
     complexity: normalizeText(snapshot.complexity),
+    publishedYear: normalizeText(snapshot.publishedYear),
+    platform: normalizeText(snapshot.platform),
+    contentRating: normalizeText(snapshot.contentRating),
     category: normalizeText(snapshot.category),
   };
 }

@@ -1,11 +1,12 @@
 import type { ChangeEvent, ReactNode, Ref } from "react";
+import type { MediaType } from "../../lib/bookTypes";
 
 export type BookFormSaveState = "idle" | "saving" | "success" | "error";
 export type BookFormSection = "basics" | "cover" | "summary" | "metadata";
 
 export interface BookFormProps {
   isEditing: boolean;
-  mediaType?: "book" | "board_game";
+  mediaType?: MediaType;
   title: string;
   author: string;
   genre: string;
@@ -26,6 +27,9 @@ export interface BookFormProps {
   playTimeMinutes?: string;
   minAge?: string;
   complexity?: string;
+  publishedYear?: string;
+  platform?: string;
+  contentRating?: string;
   category?: string;
   coverPhotoUrl: string | null;
   showCoverSaved: boolean;
@@ -62,6 +66,9 @@ export interface BookFormProps {
   onPlayTimeMinutesChange?: (value: string) => void;
   onMinAgeChange?: (value: string) => void;
   onComplexityChange?: (value: string) => void;
+  onPublishedYearChange?: (value: string) => void;
+  onPlatformChange?: (value: string) => void;
+  onContentRatingChange?: (value: string) => void;
   onCategoryChange?: (value: string) => void;
   onSubmit: (e: React.FormEvent) => void | Promise<void>;
   onCancel: () => void;

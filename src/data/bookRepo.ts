@@ -1,4 +1,5 @@
-import type { Book } from "../features/books/lib/bookTypes";
+import type { Book, MediaType } from "../features/books/lib/bookTypes";
+import type { CatalogMediaType } from "../features/books/lib/catalogMedia";
 import { getSupabaseClientWithSchema } from "../lib/supabaseSchema";
 import {
   createBook as createSupabaseBook,
@@ -6,9 +7,9 @@ import {
   deleteBook as deleteSupabaseBook,
   getBook as getSupabaseBook,
   getActiveCheckoutForBook as getSupabaseActiveCheckoutForBook,
-  getBoardGame as getSupabaseBoardGame,
+  getCatalogItem as getSupabaseCatalogItem,
   listActiveCheckouts as listSupabaseActiveCheckouts,
-  listBoardGames as listSupabaseBoardGames,
+  listCatalogItems as listSupabaseCatalogItems,
   listBooks as listSupabaseBooks,
   listWishlistBooks,
   returnBook as returnSupabaseBook,
@@ -39,7 +40,7 @@ type BookInput = {
   pages?: number;
   ownershipStatus?: "owned" | "wishlist";
   mostWanted?: boolean;
-  mediaType?: "book" | "board_game";
+  mediaType?: MediaType;
   publisher?: string | null;
   minPlayers?: number | null;
   maxPlayers?: number | null;
@@ -47,6 +48,8 @@ type BookInput = {
   minAge?: number | null;
   complexity?: number | null;
   category?: string | null;
+  platform?: string | null;
+  contentRating?: string | null;
 };
 
 export type BookSeriesInput = {
@@ -79,6 +82,8 @@ function toSupabaseInput(input: BookInput): SupabaseBookInput {
     minAge: input.minAge ?? null,
     complexity: input.complexity ?? null,
     category: input.category ?? null,
+    platform: input.platform,
+    contentRating: input.contentRating,
   };
 }
 
@@ -113,6 +118,8 @@ function toSupabasePatch(
   if (patch.minAge !== undefined) result.minAge = patch.minAge ?? null;
   if (patch.complexity !== undefined) result.complexity = patch.complexity ?? null;
   if (patch.category !== undefined) result.category = patch.category ?? null;
+  if (patch.platform !== undefined) result.platform = patch.platform;
+  if (patch.contentRating !== undefined) result.contentRating = patch.contentRating;
 
   return result;
 }
@@ -140,8 +147,8 @@ export async function getWishlistBooks(): Promise<Book[]> {
   return await listWishlistBooks();
 }
 
-export async function getBoardGames(): Promise<Book[]> {
-  return await listSupabaseBoardGames();
+export async function getCatalogItems(mediaType: CatalogMediaType): Promise<Book[]> {
+  return await listSupabaseCatalogItems(mediaType);
 }
 
 export async function getBookById(id: string): Promise<Book | undefined> {
@@ -149,19 +156,16 @@ export async function getBookById(id: string): Promise<Book | undefined> {
   return book ?? undefined;
 }
 
-export async function getBoardGameById(id: string): Promise<Book | undefined> {
-  const boardGame = await getSupabaseBoardGame(id);
-  return boardGame ?? undefined;
+export async function getCatalogItemById(
+  mediaType: CatalogMediaType,
+  id: string,
+): Promise<Book | undefined> {
+  const item = await getSupabaseCatalogItem(mediaType, id);
+  return item ?? undefined;
 }
 
 export async function addBook(input: BookInput): Promise<Book> {
   return await createSupabaseBook(toSupabaseInput(input));
-}
-
-export async function addBoardGame(input: BookInput): Promise<Book> {
-  return await createSupabaseBook(
-    toSupabaseInput({ ...input, mediaType: "board_game" }),
-  );
 }
 
 export async function updateBook(

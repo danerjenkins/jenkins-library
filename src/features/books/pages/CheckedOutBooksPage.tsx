@@ -6,6 +6,7 @@ import { Button } from "../../../ui/components/Button";
 import { LoadingState } from "../../../ui/components/LoadingState";
 import { FullBleedPageHero, PageLayout, PageSection } from "../../../ui/components/PageLayout";
 import { BookShelfState } from "../components/cards/BookCard";
+import { getItemDetailPath } from "../lib/catalogMedia";
 
 type CheckedOutBookItem = Awaited<ReturnType<typeof getCheckedOutBooks>>[number];
 
@@ -40,7 +41,7 @@ function CheckoutRow({
     <li className="rounded-2xl border border-warm-gray/70 bg-cream/95 p-3 shadow-sm">
       <div className="flex gap-3">
         <Link
-          to={`/book/${book.id}`}
+          to={getItemDetailPath(book)}
           className="shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage/35 focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
           aria-label={`Open ${book.title}`}
         >
@@ -65,7 +66,7 @@ function CheckoutRow({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <Link
-                to={`/book/${book.id}`}
+                to={getItemDetailPath(book)}
                 className="block rounded-sm font-display text-lg font-semibold leading-tight text-stone-900 no-underline transition-colors duration-150 hover:text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage/35 focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
               >
                 {book.title}
@@ -86,7 +87,7 @@ function CheckoutRow({
                 </span>
               </Button>
               <Link
-                to={`/book/${book.id}`}
+                to={getItemDetailPath(book)}
                 className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md border border-warm-gray bg-parchment/80 px-2.5 py-1.5 text-xs font-semibold text-stone-700 no-underline transition-colors hover:bg-warm-gray-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage/25"
               >
                 Detail

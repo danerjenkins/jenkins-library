@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import {
-  addBoardGame,
+  addBook,
   deleteBook,
-  getBoardGameById,
+  getCatalogItemById,
   updateBook,
 } from "../../../data/bookRepo";
 import {
@@ -14,6 +14,7 @@ import {
 } from "../../../repos/coverStorageRepo";
 import { LoadingState } from "../../../ui/components/LoadingState";
 import type { Book } from "../lib/bookTypes";
+import { CATALOG_MEDIA, type CatalogMediaType } from "../lib/catalogMedia";
 import { BookForm, type BookFormSaveState } from "../forms/BookForm";
 import type { BookFormSection } from "../forms/book-form/BookForm.types";
 import { ManageDeleteDialog } from "../components/manage/ManageDeleteDialog";
@@ -47,20 +48,21 @@ function numberOrNull(value: string) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function BoardGameEditorPage() {
+export function CatalogEditorPage({ mediaType }: { mediaType: CatalogMediaType }) {
+  const media = CATALOG_MEDIA[mediaType];
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isEditing = Boolean(id);
-  const fallbackReturnPath = isEditing && id ? `/board-game/${id}` : "/board-games";
+  const fallbackReturnPath = isEditing && id ? `${media.itemPath}/${id}` : media.shelfPath;
   const returnTo = resolveReturnTo(searchParams.get("returnTo"), fallbackReturnPath);
   const initialSection = resolveInitialSection(searchParams.get("section"));
 
   const [loading, setLoading] = useState(isEditing);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
-  const [designer, setDesigner] = useState("");
+  const [creator, setCreator] = useState("");
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
@@ -70,6 +72,9 @@ export function BoardGameEditorPage() {
   const [playTimeMinutes, setPlayTimeMinutes] = useState("");
   const [minAge, setMinAge] = useState("");
   const [complexity, setComplexity] = useState("");
+  const [publishedYear, setPublishedYear] = useState("");
+  const [platform, setPlatform] = useState("");
+  const [contentRating, setContentRating] = useState("");
   const [ownershipStatus, setOwnershipStatus] = useState<"owned" | "wishlist">(
     searchParams.get("ownership") === "wishlist" ? "wishlist" : "owned",
   );
@@ -91,37 +96,40 @@ export function BoardGameEditorPage() {
 
     let ignore = false;
 
-    const loadBoardGame = async () => {
+    const loadItem = async () => {
       try {
         setLoading(true);
         setLoadError(null);
-        const boardGame = await getBoardGameById(id);
+        const item = await getCatalogItemById(mediaType, id);
 
         if (ignore) {
           return;
         }
 
-        if (!boardGame) {
-          setLoadError("Board game not found. Return to board games and choose another game.");
+        if (!item) {
+          setLoadError(`${media.title} not found. Return to ${media.pluralLabel} and choose another.`);
           return;
         }
 
-        setTitle(boardGame.title);
-        setDesigner(boardGame.author);
-        setCategory(boardGame.category || boardGame.genre || "");
-        setDescription(boardGame.description || "");
-        setCoverUrl(boardGame.coverUrl || "");
-        setPublisher(boardGame.publisher || "");
-        setMinPlayers(boardGame.minPlayers?.toString() || "");
-        setMaxPlayers(boardGame.maxPlayers?.toString() || "");
-        setPlayTimeMinutes(boardGame.playTimeMinutes?.toString() || "");
-        setMinAge(boardGame.minAge?.toString() || "");
-        setComplexity(boardGame.complexity?.toString() || "");
-        setOwnershipStatus(boardGame.ownershipStatus ?? "owned");
-        setCoverPhotoUrl(isBookCoverPhotoUrl(boardGame.coverUrl) ? (boardGame.coverUrl ?? null) : null);
+        setTitle(item.title);
+        setCreator(item.author);
+        setCategory(item.category || item.genre || "");
+        setDescription(item.description || "");
+        setCoverUrl(item.coverUrl || "");
+        setPublisher(item.publisher || "");
+        setMinPlayers(item.minPlayers?.toString() || "");
+        setMaxPlayers(item.maxPlayers?.toString() || "");
+        setPlayTimeMinutes(item.playTimeMinutes?.toString() || "");
+        setMinAge(item.minAge?.toString() || "");
+        setComplexity(item.complexity?.toString() || "");
+        setPublishedYear(item.publishedYear?.toString() || "");
+        setPlatform(item.platform || "");
+        setContentRating(item.contentRating || "");
+        setOwnershipStatus(item.ownershipStatus ?? "owned");
+        setCoverPhotoUrl(isBookCoverPhotoUrl(item.coverUrl) ? (item.coverUrl ?? null) : null);
         setFormSessionKey((currentKey) => currentKey + 1);
       } catch (error) {
-        console.error("Failed to load board game editor:", error);
+        console.error("Failed to load catalog item editor:", error);
         setLoadError(resolveErrorMessage(error));
       } finally {
         if (!ignore) {
@@ -130,16 +138,16 @@ export function BoardGameEditorPage() {
       }
     };
 
-    void loadBoardGame();
+    void loadItem();
 
     return () => {
       ignore = true;
     };
-  }, [id, isEditing]);
+  }, [id, isEditing, media, mediaType]);
 
   const formInstanceKey = useMemo(
-    () => `${isEditing ? `edit-board-game-${id}` : "add-board-game"}-${formSessionKey}`,
-    [formSessionKey, id, isEditing],
+    () => `${isEditing ? `edit-${mediaType}-${id}` : `add-${mediaType}`}-${formSessionKey}`,
+    [formSessionKey, id, isEditing, mediaType],
   );
 
   const publishSaveState = useCallback((nextState: BookFormSaveState, message: string | null) => {
@@ -178,7 +186,7 @@ export function BoardGameEditorPage() {
             console.error("Failed to roll back uploaded image:", removeError);
           });
         }
-        console.error("Failed to save board game image:", error);
+        console.error("Failed to save catalog item image:", error);
         publishSaveState("error", resolveErrorMessage(error));
       }
       event.currentTarget.value = "";
@@ -195,7 +203,7 @@ export function BoardGameEditorPage() {
       setCoverPhotoUrl(null);
       publishSaveState("success", "Image removed.");
     } catch (error) {
-      console.error("Failed to remove board game image:", error);
+      console.error("Failed to remove catalog item image:", error);
       publishSaveState("error", resolveErrorMessage(error));
     }
   }, [coverPhotoUrl, id, publishSaveState]);
@@ -209,7 +217,7 @@ export function BoardGameEditorPage() {
           await removeBookCoverPhoto(previousCoverPhotoUrl);
           setCoverPhotoUrl(null);
         } catch (error) {
-          console.error("Failed to clear uploaded board game image:", error);
+          console.error("Failed to clear uploaded catalog item image:", error);
           publishSaveState("error", resolveErrorMessage(error));
         }
       }
@@ -231,61 +239,76 @@ export function BoardGameEditorPage() {
   const handleSubmit = useCallback(
     async (event: React.FormEvent) => {
       event.preventDefault();
-      if (!title.trim() || !designer.trim()) return;
+      if (!title.trim() || !creator.trim()) return;
 
       const normalizedTitle = title.trim();
       const normalizedCategory = category.trim() || null;
       const payload = {
         title: normalizedTitle,
-        author: designer.trim(),
+        author: creator.trim(),
         genre: normalizedCategory,
         description: description.trim() || null,
         coverUrl: coverUrl.trim() || null,
         ownershipStatus,
-        mediaType: "board_game" as const,
+        mediaType,
         publisher: publisher.trim() || null,
-        minPlayers: numberOrNull(minPlayers),
-        maxPlayers: numberOrNull(maxPlayers),
         playTimeMinutes: numberOrNull(playTimeMinutes),
-        minAge: numberOrNull(minAge),
-        complexity: numberOrNull(complexity),
         category: normalizedCategory,
+        ...(media.fields.includes("players")
+          ? { minPlayers: numberOrNull(minPlayers), maxPlayers: numberOrNull(maxPlayers) }
+          : {}),
+        ...(media.fields.includes("minAge") ? { minAge: numberOrNull(minAge) } : {}),
+        ...(media.fields.includes("complexity")
+          ? { complexity: numberOrNull(complexity) }
+          : {}),
+        ...(media.fields.includes("publishedYear")
+          ? { publishedYear: numberOrNull(publishedYear) }
+          : {}),
+        ...(media.fields.includes("platform") ? { platform: platform.trim() || null } : {}),
+        ...(media.fields.includes("contentRating")
+          ? { contentRating: contentRating.trim() || null }
+          : {}),
       };
 
       try {
-        publishSaveState("saving", isEditing ? "Saving changes..." : "Saving new board game...");
-        let savedBoardGame: Book;
+        publishSaveState("saving", isEditing ? "Saving changes..." : `Saving new ${media.label}...`);
+        let savedItem: Book;
         if (isEditing && id) {
-          savedBoardGame = await updateBook(id, payload);
+          savedItem = await updateBook(id, payload);
         } else {
-          savedBoardGame = await addBoardGame(payload);
+          savedItem = await addBook(payload);
         }
         publishSaveState("success", `Saved ${normalizedTitle}.`);
         const nextPath =
-          searchParams.get("returnTo") && !returnTo.includes("/board-game/new")
+          searchParams.get("returnTo") && !returnTo.includes(`${media.itemPath}/new`)
             ? returnTo
-            : `/board-game/${savedBoardGame.id}`;
+            : `${media.itemPath}/${savedItem.id}`;
         navigate(nextPath, { replace: true });
       } catch (error) {
-        console.error("Failed to save board game:", error);
+        console.error("Failed to save catalog item:", error);
         publishSaveState("error", resolveErrorMessage(error));
       }
     },
     [
       category,
       complexity,
+      contentRating,
       coverUrl,
       description,
-      designer,
+      creator,
       id,
       isEditing,
       maxPlayers,
+      media,
+      mediaType,
       minAge,
       minPlayers,
       navigate,
       ownershipStatus,
+      platform,
       playTimeMinutes,
       publishSaveState,
+      publishedYear,
       publisher,
       returnTo,
       searchParams,
@@ -298,23 +321,23 @@ export function BoardGameEditorPage() {
     try {
       setDeletePending(true);
       await deleteBook(id);
-      const nextPath = returnTo === `/board-game/${id}` ? "/board-games" : returnTo;
+      const nextPath = returnTo === `${media.itemPath}/${id}` ? media.shelfPath : returnTo;
       navigate(nextPath, { replace: true });
     } catch (error) {
-      console.error("Failed to delete board game:", error);
+      console.error("Failed to delete catalog item:", error);
       publishSaveState("error", resolveErrorMessage(error));
     } finally {
       setDeletePending(false);
       setDeleteDialogOpen(false);
     }
-  }, [id, navigate, publishSaveState, returnTo]);
+  }, [id, media, navigate, publishSaveState, returnTo]);
 
   if (loading) {
     return (
       <div className="mx-auto flex min-h-[50vh] max-w-5xl items-center justify-center px-4">
         <LoadingState
           title={isEditing ? "Loading Editor" : "Preparing Editor"}
-          description="Opening the board game workflow."
+          description={`Opening the ${media.label} workflow.`}
           variant="detail"
           className="w-full"
         />
@@ -357,10 +380,10 @@ export function BoardGameEditorPage() {
       </div>
 
       <BookForm
-        mediaType="board_game"
+        mediaType={mediaType}
         isEditing={isEditing}
         title={title}
-        author={designer}
+        author={creator}
         genre={category}
         description={description}
         isbn=""
@@ -379,6 +402,9 @@ export function BoardGameEditorPage() {
         playTimeMinutes={playTimeMinutes}
         minAge={minAge}
         complexity={complexity}
+        publishedYear={publishedYear}
+        platform={platform}
+        contentRating={contentRating}
         category={category}
         coverPhotoUrl={coverPhotoUrl}
         showCoverSaved={showCoverSaved}
@@ -394,7 +420,7 @@ export function BoardGameEditorPage() {
         onCoverPhotoPick={handlePickCoverPhoto}
         onRemoveCoverPhoto={handleRemoveCoverPhoto}
         onTitleChange={setTitle}
-        onAuthorChange={setDesigner}
+        onAuthorChange={setCreator}
         onGenreChange={setCategory}
         onDescriptionChange={setDescription}
         onIsbnChange={() => undefined}
@@ -414,6 +440,9 @@ export function BoardGameEditorPage() {
         onPlayTimeMinutesChange={setPlayTimeMinutes}
         onMinAgeChange={setMinAge}
         onComplexityChange={setComplexity}
+        onPublishedYearChange={setPublishedYear}
+        onPlatformChange={setPlatform}
+        onContentRatingChange={setContentRating}
         onCategoryChange={setCategory}
         onSubmit={handleSubmit}
         onCancel={handleCancel}
@@ -424,8 +453,8 @@ export function BoardGameEditorPage() {
             ? "Editing - Unsaved"
             : "Adding - Unsaved"
           : isEditing
-            ? "Editing Board Game"
-            : "Adding Board Game"}
+            ? `Editing ${media.title}`
+            : `Adding ${media.title}`}
       </BookForm>
 
       <ManageDeleteDialog
