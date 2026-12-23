@@ -14,7 +14,6 @@
 ## Validation
 - Run `npm run typecheck` before committing code changes.
 - Run `npm run lint` when practical, but note there are existing lint failures unrelated to recent wishlist work:
-  - `src/app/layout/AppNavigation.tsx`
   - `src/features/books/sections/StatsPageSections.tsx`
 - If lint still fails only for those known issues, report that clearly instead of refactoring unrelated files.
 

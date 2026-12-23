@@ -91,12 +91,16 @@
   transition: transform 160ms ease;
 }
 
-.app-nav__link--more[aria-expanded="true"] .app-more__caret,
-.mobile-bottom-nav__link--more[aria-expanded="true"] .app-more__caret {
+.app-nav__link--more[aria-expanded="true"] .app-more__caret {
   transform: rotate(180deg);
 }
 
 .app-more-nav__panel {
+  display: grid;
+  gap: 0.8rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.8rem;
   border: 1px solid rgba(216, 205, 187, 0.96);
   border-radius: 1rem;
   background:
@@ -110,23 +114,24 @@
   top: calc(100% + 0.65rem);
   right: 0;
   z-index: 110;
-  width: min(18rem, calc(100vw - 2rem));
-  padding: 0.8rem;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 7rem);
 }
 
 .app-more-nav__panel--mobile {
   position: absolute;
-  left: 50%;
-  bottom: calc(100% + 0.65rem);
+  right: 0.5rem;
+  bottom: calc(100% + 0.5rem);
+  left: 0.5rem;
   z-index: 110;
-  width: min(18rem, calc(100vw - 1rem));
-  padding: 0.8rem;
-  transform: translateX(-50%);
+  max-height: calc(100dvh - 7rem);
 }
 
 .app-more-nav__title {
-  margin: 0 0 0.65rem;
+  margin: 0 0 0.35rem;
+  padding-inline: 0.85rem;
   color: rgba(60, 51, 40, 0.66);
+  font-family: inherit;
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -135,7 +140,8 @@
 
 .app-more-nav__links {
   display: grid;
-  gap: 0.4rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
 }
 
 .app-more-nav__link {
