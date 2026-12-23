@@ -202,6 +202,12 @@ async function hydrateBooksWithActivity(books: Book[]): Promise<Book[]> {
     return books;
   }
 
+  // Visitors have no access to reads, reviews or checkouts, so don't ask for them.
+  const currentUserId = await getCurrentUserId();
+  if (!currentUserId) {
+    return books;
+  }
+
   const bookIds = books.map((book) => book.id);
   const [readResult, reviewResult, checkoutResult] = await Promise.all([
     supabaseClient
@@ -247,7 +253,6 @@ async function hydrateBooksWithActivity(books: Book[]): Promise<Book[]> {
 
   const memberRows = memberResult.error ? [] : (memberResult.data ?? []);
 
-  const currentUserId = await getCurrentUserId();
   const membersById = new Map(
     (memberRows as MemberRow[]).map((member) => [member.id, member]),
   );

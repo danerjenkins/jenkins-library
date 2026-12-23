@@ -9,39 +9,16 @@ import {
   CheckCheck,
   Dices,
   Heart,
+  LogIn,
   MessageSquare,
   MoreHorizontal,
   Plus,
   Search,
-  LogIn,
-  UserCircle,
   Settings,
   Sparkles,
+  UserCircle,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-
-const primaryNavItems = [
-  { to: "/view", label: "Library", Icon: BookOpen },
-  { to: "/wishlist", label: "Wishlist", Icon: Heart },
-  { to: "/admin", label: "Admin", Icon: Settings },
-] as const;
-
-const secondaryNavItems = [
-  { to: "/board-games", label: "Games", Icon: Dices },
-  { to: "/search", label: "Search", Icon: Search },
-  { to: "/quick-read", label: "Quick Read", Icon: CheckCheck },
-  { to: "/series", label: "Series", Icon: BookOpenText },
-  { to: "/genres", label: "Genres", Icon: Sparkles },
-  { to: "/reading-list", label: "TBR", Icon: BookMarked },
-  { to: "/checkouts", label: "Checkouts", Icon: BookCheck },
-  { to: "/stats", label: "Stats", Icon: BarChart3 },
-  { to: "/feedback", label: "Feedback", Icon: MessageSquare },
-  { to: "/profile", label: "Profile", Icon: UserCircle },
-] as const;
-
-function canShowNavItem(to: string, canEdit: boolean) {
-  return canEdit || (to !== "/admin" && to !== "/checkouts");
-}
 
 type NavIcon = ComponentType<{
   className?: string;
@@ -49,50 +26,109 @@ type NavIcon = ComponentType<{
   "aria-hidden"?: boolean;
 }>;
 
-interface AppNavigationProps {
-  addBookPath: string;
+interface NavItem {
+  to: string;
+  label: string;
+  Icon: NavIcon;
+  editorOnly?: boolean;
 }
 
-export function AppNavigation({
-  canEdit,
-  userEmail,
+const primaryNavItems: NavItem[] = [
+  { to: "/view", label: "Library", Icon: BookOpen },
+  { to: "/wishlist", label: "Wishlist", Icon: Heart },
+  { to: "/search", label: "Search", Icon: Search },
+];
+
+const moreNavGroups: { title: string; items: NavItem[] }[] = [
+  {
+    title: "Shelves",
+    items: [
+      { to: "/board-games", label: "Board Games", Icon: Dices },
+      { to: "/reading-list", label: "TBR", Icon: BookMarked },
+    ],
+  },
+  {
+    title: "Browse",
+    items: [
+      { to: "/series", label: "Series", Icon: BookOpenText },
+      { to: "/genres", label: "Genres", Icon: Sparkles },
+      { to: "/quick-read", label: "Quick Read", Icon: CheckCheck },
+      { to: "/stats", label: "Stats", Icon: BarChart3 },
+    ],
+  },
+  {
+    title: "You",
+    items: [
+      { to: "/profile", label: "Profile", Icon: UserCircle },
+      { to: "/feedback", label: "Feedback", Icon: MessageSquare },
+      { to: "/checkouts", label: "Checkouts", Icon: BookCheck, editorOnly: true },
+      { to: "/admin", label: "Admin", Icon: Settings, editorOnly: true },
+    ],
+  },
+];
+
+function isMoreRoute(pathname: string) {
+  return moreNavGroups.some(({ items }) => items.some(({ to }) => to === pathname));
+}
+
+function NavLink({
+  item: { to, label, Icon },
+  className,
+  onClick,
 }: {
-  canEdit: boolean;
-  userEmail: string | null;
+  item: NavItem;
+  className: string;
+  onClick?: () => void;
 }) {
   const location = useLocation();
-  const [moreOpen, setMoreOpen] = useState(false);
-  const desktopMoreRef = useRef<HTMLDivElement | null>(null);
-  const activeMore = secondaryNavItems.some(({ to }) => location.pathname === to);
-  const getNavTarget = (to: string) =>
-    to === location.pathname ? `${to}${location.search}` : to;
+  const isActive = location.pathname === to;
+
+  return (
+    <Link
+      to={isActive ? `${to}${location.search}` : to}
+      className={className}
+      aria-current={isActive ? "page" : undefined}
+      data-active={isActive ? "true" : undefined}
+      onClick={onClick}
+    >
+      <Icon className="app-nav__icon" aria-hidden={true} size={18} />
+      <span className="app-nav__label">{label}</span>
+    </Link>
+  );
+}
+
+function MoreMenu({
+  variant,
+  canEdit,
+  shellClassName,
+  buttonClassName,
+}: {
+  variant: "desktop" | "mobile";
+  canEdit: boolean;
+  shellClassName: string;
+  buttonClassName: string;
+}) {
+  const location = useLocation();
+  // Remember where the menu was opened, so any navigation closes it.
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
+  const isOpen = openedAt === location.key;
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const panelId = `${variant}-more-navigation`;
 
   useEffect(() => {
-    setMoreOpen(false);
-  }, [location.pathname, location.search]);
-
-  useEffect(() => {
-    if (!moreOpen) {
+    if (!isOpen) {
       return;
     }
 
     const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target;
-
-      if (!(target instanceof Node)) {
-        return;
+      if (event.target instanceof Node && !shellRef.current?.contains(event.target)) {
+        setOpenedAt(null);
       }
-
-      if (desktopMoreRef.current?.contains(target)) {
-        return;
-      }
-
-      setMoreOpen(false);
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setMoreOpen(false);
+        setOpenedAt(null);
       }
     };
 
@@ -103,83 +139,74 @@ export function AppNavigation({
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [moreOpen]);
+  }, [isOpen]);
 
-  const renderNavLink = (
-    to: string,
-    label: string,
-    Icon: NavIcon,
-    className: string,
-    onClick?: () => void,
-  ) => {
-    const isActive = location.pathname === to;
-
-    return (
-      <Link
-        key={to}
-        to={getNavTarget(to)}
-        className={className}
-        aria-current={isActive ? "page" : undefined}
-        data-active={isActive ? "true" : undefined}
-        onClick={onClick}
+  return (
+    <div className={shellClassName} ref={shellRef}>
+      <button
+        type="button"
+        className={buttonClassName}
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+        data-active={isOpen || isMoreRoute(location.pathname) ? "true" : undefined}
+        onClick={() => setOpenedAt(isOpen ? null : location.key)}
       >
-        <Icon className="app-nav__icon" aria-hidden={true} size={18} />
-        <span className="app-nav__label">{label}</span>
-      </Link>
-    );
-  };
+        <MoreHorizontal aria-hidden="true" size={18} className="app-nav__icon" />
+        <span className="app-nav__label">More</span>
+        {variant === "desktop" ? (
+          <ChevronDown aria-hidden="true" size={16} className="app-more__caret" />
+        ) : null}
+      </button>
+      {isOpen ? (
+        <nav
+          id={panelId}
+          className={`app-more-nav__panel app-more-nav__panel--${variant}`}
+          aria-label="More pages"
+        >
+          {moreNavGroups.map(({ title, items }) => (
+            <section key={title} aria-labelledby={`${panelId}-${title}`}>
+              <h2 id={`${panelId}-${title}`} className="app-more-nav__title">
+                {title}
+              </h2>
+              <div className="app-more-nav__links">
+                {items
+                  .filter(({ editorOnly }) => canEdit || !editorOnly)
+                  .map((item) => (
+                    <NavLink
+                      key={item.to}
+                      item={item}
+                      className="app-more-nav__link"
+                      onClick={() => setOpenedAt(null)}
+                    />
+                  ))}
+              </div>
+            </section>
+          ))}
+        </nav>
+      ) : null}
+    </div>
+  );
+}
 
+export function AppNavigation({
+  canEdit,
+  userEmail,
+}: {
+  canEdit: boolean;
+  userEmail: string | null;
+}) {
   return (
     <div className="app-header__navs">
       <nav className="app-nav" aria-label="Primary navigation">
-        {primaryNavItems
-          .filter(({ to }) => canShowNavItem(to, canEdit))
-          .map(({ to, label, Icon }) =>
-            renderNavLink(to, label, Icon, "app-nav__link"),
-          )}
-        <div className="app-more-nav" ref={desktopMoreRef}>
-          <button
-            type="button"
-            className="app-nav__link app-nav__link--more"
-            aria-expanded={moreOpen}
-            aria-controls="desktop-more-navigation"
-            data-active={moreOpen || activeMore ? "true" : undefined}
-            onClick={() => setMoreOpen((current) => !current)}
-          >
-            <MoreHorizontal
-              aria-hidden="true"
-              size={18}
-              className="app-nav__icon"
-            />
-            <span className="app-nav__label">More</span>
-            <ChevronDown
-              aria-hidden="true"
-              size={16}
-              className="app-more__caret"
-            />
-          </button>
-          {moreOpen ? (
-            <div
-              id="desktop-more-navigation"
-              className="app-more-nav__panel app-more-nav__panel--desktop"
-            >
-              <div className="app-more-nav__title">Extra pages</div>
-              <nav className="app-more-nav__links" aria-label="Extra pages">
-                {secondaryNavItems
-                  .filter(({ to }) => canShowNavItem(to, canEdit))
-                  .map(({ to, label, Icon }) =>
-                    renderNavLink(
-                      to,
-                      label,
-                      Icon,
-                      "app-more-nav__link",
-                      () => setMoreOpen(false),
-                    ),
-                  )}
-              </nav>
-            </div>
-          ) : null}
-        </div>
+        {primaryNavItems.map((item) => (
+          <NavLink key={item.to} item={item} className="app-nav__link" />
+        ))}
+        <MoreMenu
+          variant="desktop"
+          canEdit={canEdit}
+          shellClassName="app-more-nav"
+          buttonClassName="app-nav__link app-nav__link--more"
+        />
         {userEmail ? (
           <Link to="/profile" className="app-nav__link app-nav__link--auth">
             <UserCircle className="app-nav__icon" aria-hidden={true} size={18} />
@@ -196,134 +223,32 @@ export function AppNavigation({
   );
 }
 
-export function MobileAppNavigation({ addBookPath, canEdit }: AppNavigationProps & { canEdit: boolean }) {
-  const location = useLocation();
-  const [moreOpen, setMoreOpen] = useState(false);
-  const mobileMoreRef = useRef<HTMLDivElement | null>(null);
-  const activeMore = secondaryNavItems.some(({ to }) => location.pathname === to);
-  const getNavTarget = (to: string) =>
-    to === location.pathname ? `${to}${location.search}` : to;
-
-  useEffect(() => {
-    setMoreOpen(false);
-  }, [location.pathname, location.search]);
-
-  useEffect(() => {
-    if (!moreOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target;
-
-      if (!(target instanceof Node)) {
-        return;
-      }
-
-      if (mobileMoreRef.current?.contains(target)) {
-        return;
-      }
-
-      setMoreOpen(false);
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMoreOpen(false);
-      }
-    };
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [moreOpen]);
-
-  const renderNavLink = (
-    to: string,
-    label: string,
-    Icon: NavIcon,
-    className: string,
-    onClick?: () => void,
-  ) => {
-    const isActive = location.pathname === to;
-
-    return (
-      <Link
-        key={to}
-        to={getNavTarget(to)}
-        className={className}
-        aria-current={isActive ? "page" : undefined}
-        data-active={isActive ? "true" : undefined}
-        onClick={onClick}
-      >
-        <Icon className="app-nav__icon" aria-hidden={true} size={18} />
-        <span className="app-nav__label">{label}</span>
-      </Link>
-    );
-  };
-
+export function MobileAppNavigation({
+  addBookPath,
+  canEdit,
+}: {
+  addBookPath: string;
+  canEdit: boolean;
+}) {
   return (
     <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-      {primaryNavItems
-        .filter(({ to }) => canShowNavItem(to, canEdit))
-        .map(({ to, label, Icon }) =>
-        renderNavLink(to, label, Icon, "mobile-bottom-nav__link"),
-      )}
-      <div className="mobile-bottom-nav__more-shell" ref={mobileMoreRef}>
-        <button
-          type="button"
-          className="mobile-bottom-nav__link mobile-bottom-nav__link--more"
-          aria-expanded={moreOpen}
-          aria-controls="mobile-more-navigation"
-          data-active={moreOpen || activeMore ? "true" : undefined}
-          onClick={() => setMoreOpen((current) => !current)}
-        >
-          <MoreHorizontal
-            aria-hidden="true"
-            size={18}
-            className="app-nav__icon"
-          />
-          <span className="app-nav__label">More</span>
-          <ChevronDown
-            aria-hidden="true"
-            size={16}
-            className="app-more__caret"
-          />
-        </button>
-        {moreOpen ? (
-          <div
-            id="mobile-more-navigation"
-            className="app-more-nav__panel app-more-nav__panel--mobile"
-          >
-            <div className="app-more-nav__title">Extra pages</div>
-            <nav className="app-more-nav__links" aria-label="Extra pages">
-              {secondaryNavItems
-                .filter(({ to }) => canShowNavItem(to, canEdit))
-                .map(({ to, label, Icon }) =>
-                  renderNavLink(
-                    to,
-                    label,
-                    Icon,
-                    "app-more-nav__link",
-                    () => setMoreOpen(false),
-                  ),
-                )}
-            </nav>
-          </div>
-        ) : null}
-      </div>
+      {primaryNavItems.map((item) => (
+        <NavLink key={item.to} item={item} className="mobile-bottom-nav__link" />
+      ))}
+      <MoreMenu
+        variant="mobile"
+        canEdit={canEdit}
+        shellClassName="mobile-bottom-nav__more-shell"
+        buttonClassName="mobile-bottom-nav__link mobile-bottom-nav__link--more"
+      />
       {canEdit ? (
         <Link to={addBookPath} className="mobile-bottom-nav__add">
-          <Plus aria-hidden="true" size={22} />
+          <Plus className="app-nav__icon" aria-hidden="true" size={18} />
           <span className="app-nav__label">Add</span>
         </Link>
       ) : (
         <Link to="/login" className="mobile-bottom-nav__add">
-          <LogIn aria-hidden="true" size={22} />
+          <LogIn className="app-nav__icon" aria-hidden="true" size={18} />
           <span className="app-nav__label">Sign In</span>
         </Link>
       )}

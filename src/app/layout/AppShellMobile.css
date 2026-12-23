@@ -2,8 +2,9 @@
   display: none;
 }
 
+/* Not positioned, so the More panel spans the whole bar instead of this one slot. */
 .mobile-bottom-nav__more-shell {
-  position: relative;
+  display: grid;
   min-width: 0;
 }
 
@@ -44,7 +45,8 @@
     left: 0;
     z-index: 40;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
     gap: 0.25rem;
     border-top: 1px solid rgba(216, 205, 187, 0.9);
     background:
@@ -68,9 +70,9 @@
     border: 1px solid transparent;
     border-radius: 0.6rem;
     color: rgba(60, 51, 40, 0.76);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
-    line-height: 1;
+    line-height: 1.2;
     text-decoration: none;
     touch-action: manipulation;
     -webkit-tap-highlight-color: rgba(122, 139, 111, 0.16);
@@ -100,6 +102,11 @@
     box-shadow: var(--shadow-soft);
   }
 
+  /* The launcher floats above the bar and would cover the corner of the open menu. */
+  :root:has(.app-more-nav__panel--mobile) .feedback-widget[data-state="launcher"] {
+    display: none;
+  }
+
   .mobile-bottom-nav__link:active,
   .mobile-bottom-nav__add:active {
     transform: translateY(1px);
@@ -107,23 +114,23 @@
 }
 
 @media (max-width: 420px) {
-  .app-nav__label {
-    font-size: 0.82rem;
-  }
-
   .mobile-bottom-nav {
     gap: 0.15rem;
     padding-inline: 0.35rem;
   }
 
-  .mobile-bottom-nav__link,
-  .mobile-bottom-nav__add {
-    font-size: 0.64rem;
+  .app-more-nav__panel--mobile {
+    padding-inline: 0.5rem;
   }
 
-  .mobile-bottom-nav__link--more .app-nav__label,
-  .mobile-bottom-nav__add .app-nav__label {
-    font-size: 0.62rem;
+  .app-more-nav__panel--mobile .app-more-nav__title,
+  .app-more-nav__panel--mobile .app-more-nav__link {
+    padding-inline: 0.5rem;
+  }
+
+  .app-more-nav__panel--mobile .app-more-nav__link {
+    gap: 0.5rem;
+    font-size: 0.9rem;
   }
 }
 
