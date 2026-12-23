@@ -2,6 +2,7 @@ import { getSupabaseClientWithSchema } from "../lib/supabaseSchema";
 import { supabase } from "../lib/supabaseClient";
 import { getActiveLibraryIdForRepos } from "../features/libraries/activeLibraryState";
 import * as BookTypes from "../features/books/lib/bookTypes";
+import type { CatalogMediaType } from "../features/books/lib/catalogMedia";
 import type {
   Book,
   BookCheckout,
@@ -34,6 +35,8 @@ export type BookInput = {
   minAge?: number | null;
   complexity?: number | null;
   category?: string | null;
+  platform?: string | null;
+  contentRating?: string | null;
 };
 
 type BookRow = {
@@ -62,6 +65,8 @@ type BookRow = {
   min_age: number | null;
   complexity: number | string | null;
   category: string | null;
+  platform?: string | null;
+  content_rating?: string | null;
   created_at: string | null;
   updated_at: string | null;
   deleted_at: string | null;
@@ -132,6 +137,8 @@ function mapRowToBook(row: BookWithSeriesRow): Book {
     complexity:
       row.complexity === null ? null : Number.parseFloat(String(row.complexity)),
     category: row.category ?? null,
+    platform: row.platform ?? null,
+    contentRating: row.content_rating ?? null,
     mostWanted: row.most_wanted ?? false,
     createdAt,
     updatedAt,
@@ -392,12 +399,12 @@ export async function getBook(id: string): Promise<Book | null> {
   return book ?? null;
 }
 
-export async function listBoardGames(): Promise<Book[]> {
+export async function listCatalogItems(mediaType: CatalogMediaType): Promise<Book[]> {
   let query = supabaseClient
     .from("books_with_series")
     .select("*")
     .is("deleted_at", null)
-    .eq("media_type", "board_game")
+    .eq("media_type", mediaType)
     .order("category", { ascending: true, nullsFirst: false })
     .order("title", { ascending: true, nullsFirst: false });
   const activeLibraryId = getActiveLibraryIdForRepos();
@@ -415,12 +422,15 @@ export async function listBoardGames(): Promise<Book[]> {
   );
 }
 
-export async function getBoardGame(id: string): Promise<Book | null> {
+export async function getCatalogItem(
+  mediaType: CatalogMediaType,
+  id: string,
+): Promise<Book | null> {
   let query = supabaseClient
     .from("books_with_series")
     .select("*")
     .eq("id", id)
-    .eq("media_type", "board_game")
+    .eq("media_type", mediaType)
     .is("deleted_at", null);
   const activeLibraryId = getActiveLibraryIdForRepos();
   if (activeLibraryId) {
@@ -436,10 +446,10 @@ export async function getBoardGame(id: string): Promise<Book | null> {
     return null;
   }
 
-  const [boardGame] = await hydrateBooksWithActivity([
+  const [item] = await hydrateBooksWithActivity([
     mapRowToBook(data as BookWithSeriesRow),
   ]);
-  return boardGame ?? null;
+  return item ?? null;
 }
 
 export async function createBook(input: BookInput): Promise<Book> {
@@ -467,6 +477,9 @@ export async function createBook(input: BookInput): Promise<Book> {
     min_age: input.minAge ?? null,
     complexity: input.complexity ?? null,
     category: input.category ?? null,
+    // Only sent for media that has them.
+    ...(input.platform !== undefined ? { platform: input.platform } : {}),
+    ...(input.contentRating !== undefined ? { content_rating: input.contentRating } : {}),
   };
 
   if (!insertRow.library_id) {
@@ -536,6 +549,8 @@ export async function updateBook(
   if (patch.minAge !== undefined) updateRow.min_age = patch.minAge ?? null;
   if (patch.complexity !== undefined) updateRow.complexity = patch.complexity ?? null;
   if (patch.category !== undefined) updateRow.category = patch.category ?? null;
+  if (patch.platform !== undefined) updateRow.platform = patch.platform;
+  if (patch.contentRating !== undefined) updateRow.content_rating = patch.contentRating;
 
   let query = supabaseClient
     .from("books")

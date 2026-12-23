@@ -7,7 +7,9 @@ import {
   BookOpenText,
   ChevronDown,
   CheckCheck,
+  Clapperboard,
   Dices,
+  Gamepad2,
   Heart,
   LogIn,
   MessageSquare,
@@ -44,6 +46,8 @@ const moreNavGroups: { title: string; items: NavItem[] }[] = [
     title: "Shelves",
     items: [
       { to: "/board-games", label: "Board Games", Icon: Dices },
+      { to: "/video-games", label: "Video Games", Icon: Gamepad2 },
+      { to: "/movies", label: "Movies", Icon: Clapperboard },
       { to: "/reading-list", label: "TBR", Icon: BookMarked },
     ],
   },

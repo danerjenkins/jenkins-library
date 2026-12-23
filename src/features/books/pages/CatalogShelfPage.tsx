@@ -21,7 +21,7 @@ import {
   ShelfDisplayToggle,
   ShelfSearchField,
 } from "../components/browse/ShelfBrowseControls";
-import { useBoardGameShelfBooks } from "../hooks/useShelfBooks";
+import { useCatalogShelfItems } from "../hooks/useShelfBooks";
 import {
   getSortedStrings,
   useViewBooksPageState,
@@ -32,17 +32,25 @@ import {
   matchesBookSearchQuery,
 } from "../hooks/discoveryBrowseShared";
 import { CARD_SIZE_OPTIONS } from "../lib/shelfViewPreferences";
+import {
+  CATALOG_MEDIA,
+  formatPlayers,
+  type CatalogMediaConfig,
+  type CatalogMediaType,
+} from "../lib/catalogMedia";
 import { useLibrary } from "../../libraries/useLibrary";
 
-const boardGameSortOptions = [
-  { value: "genre-author", label: "Category then Title" },
-  { value: "title", label: "Title (A-Z)" },
-  { value: "author", label: "Designer (A-Z)" },
-  { value: "updated", label: "Recently Updated" },
-] as const;
+function getSortOptions(media: CatalogMediaConfig) {
+  return [
+    { value: "genre-author", label: `${media.categoryLabel} then Title` },
+    { value: "title", label: "Title (A-Z)" },
+    { value: "author", label: `${media.creatorLabel} (A-Z)` },
+    { value: "updated", label: "Recently Updated" },
+  ];
+}
 
-function sortVisibleBoardGames(boardGames: Book[], sortBy: SortOption) {
-  return [...boardGames].sort((a, b) => {
+function sortVisibleItems(items: Book[], sortBy: SortOption) {
+  return [...items].sort((a, b) => {
     switch (sortBy) {
       case "genre-author": {
         const categoryCompare = (a.category ?? a.genre ?? "").localeCompare(
@@ -69,57 +77,57 @@ function sortVisibleBoardGames(boardGames: Book[], sortBy: SortOption) {
   });
 }
 
-function getBoardGameDetailMeta(boardGame: Book) {
-  const playerText =
-    boardGame.minPlayers && boardGame.maxPlayers
-      ? boardGame.minPlayers === boardGame.maxPlayers
-        ? `${boardGame.minPlayers} players`
-        : `${boardGame.minPlayers}-${boardGame.maxPlayers} players`
-      : null;
-  const timeText = boardGame.playTimeMinutes
-    ? `${boardGame.playTimeMinutes} min`
+function getItemDetailMeta(item: Book) {
+  const players = formatPlayers(item);
+  const playerText = players
+    ? `${players} ${players === "1" ? "player" : "players"}`
     : null;
-  return [playerText, timeText].filter(Boolean).join(" - ") || null;
+  const timeText = item.playTimeMinutes
+    ? `${item.playTimeMinutes} min`
+    : null;
+  return [item.platform, item.publishedYear, playerText, timeText].filter(Boolean).join(" - ") || null;
 }
 
-export function BoardGamesPage() {
+export function CatalogShelfPage({ mediaType }: { mediaType: CatalogMediaType }) {
+  const media = CATALOG_MEDIA[mediaType];
+  const returnToShelf = encodeURIComponent(media.shelfPath);
   const [searchParams, setSearchParams] = useSearchParams();
   const { canEdit } = useLibrary();
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
-  const { books: boardGames, loading, error } = useBoardGameShelfBooks();
+  const { books: items, loading, error } = useCatalogShelfItems(mediaType);
   const { state, updateState, clearFilters, hasActiveFilters } =
     useViewBooksPageState(searchParams, setSearchParams);
   const deferredSearchQuery = useDeferredValue(state.searchQuery);
 
-  const visibleBoardGames = useMemo(() => {
+  const visibleItems = useMemo(() => {
     if (state.ownershipFilter === "all") {
-      return boardGames;
+      return items;
     }
 
-    return boardGames.filter(
-      (boardGame) =>
-        (boardGame.ownershipStatus ?? "owned") === state.ownershipFilter,
+    return items.filter(
+      (item) =>
+        (item.ownershipStatus ?? "owned") === state.ownershipFilter,
     );
-  }, [boardGames, state.ownershipFilter]);
+  }, [items, state.ownershipFilter]);
 
   const availableCategories = useMemo(
     () =>
       getSortedStrings(
-        visibleBoardGames.map((boardGame) => boardGame.category ?? boardGame.genre),
+        visibleItems.map((item) => item.category ?? item.genre),
       ),
-    [visibleBoardGames],
+    [visibleItems],
   );
 
-  const filteredBoardGames = useMemo(() => {
+  const filteredItems = useMemo(() => {
     const query = deferredSearchQuery.trim().toLowerCase();
-    const visible = visibleBoardGames.filter((boardGame) => {
-      if (query && !matchesBookSearchQuery(boardGame, query)) {
+    const visible = visibleItems.filter((item) => {
+      if (query && !matchesBookSearchQuery(item, query)) {
         return false;
       }
 
       if (
         state.filterGenre !== "ALL" &&
-        (boardGame.category ?? boardGame.genre) !== state.filterGenre
+        (item.category ?? item.genre) !== state.filterGenre
       ) {
         return false;
       }
@@ -127,44 +135,44 @@ export function BoardGamesPage() {
       return true;
     });
 
-    return sortVisibleBoardGames(visible, state.sortBy);
-  }, [deferredSearchQuery, state.filterGenre, state.sortBy, visibleBoardGames]);
+    return sortVisibleItems(visible, state.sortBy);
+  }, [deferredSearchQuery, state.filterGenre, state.sortBy, visibleItems]);
 
   const ownedCount = useMemo(
     () =>
-      boardGames.filter(
-        (boardGame) => (boardGame.ownershipStatus ?? "owned") === "owned",
+      items.filter(
+        (item) => (item.ownershipStatus ?? "owned") === "owned",
       ).length,
-    [boardGames],
+    [items],
   );
   const wishlistCount = useMemo(
     () =>
-      boardGames.filter(
-        (boardGame) => (boardGame.ownershipStatus ?? "owned") === "wishlist",
+      items.filter(
+        (item) => (item.ownershipStatus ?? "owned") === "wishlist",
       ).length,
-    [boardGames],
+    [items],
   );
   const showCategoryShelf =
     state.showGenreShelf && state.sortBy === "genre-author";
   const categoryShelfGroups = useMemo(
-    () => (showCategoryShelf ? groupBooksByGenre(filteredBoardGames) : []),
-    [filteredBoardGames, showCategoryShelf],
+    () => (showCategoryShelf ? groupBooksByGenre(filteredItems) : []),
+    [filteredItems, showCategoryShelf],
   );
 
   return (
     <div className="min-h-screen overflow-x-clip bg-transparent">
       <LibraryHero
-        title="Board Games"
+        title={media.pluralTitle}
         quotes={LIBRARY_HERO_QUOTES}
-        totalCount={boardGames.length}
+        totalCount={items.length}
         ownedCount={ownedCount}
         wishlistCount={wishlistCount}
         activeOwnershipFilter={state.ownershipFilter}
         onOwnershipFilterSelect={(ownershipFilter) => updateState({ ownershipFilter })}
-        totalLabel="Games Tracked"
+        totalLabel={media.trackedLabel}
       >
         <FilterDrawer
-          title="Board Game Filters"
+          title={`${media.title} Filters`}
           isOpen={isFilterDrawerOpen}
           onOpen={() => setIsFilterDrawerOpen(true)}
           onClose={() => setIsFilterDrawerOpen(false)}
@@ -173,12 +181,12 @@ export function BoardGamesPage() {
             <>
               {canEdit ? (
                 <Link
-                  to={`/board-game/new?ownership=${state.ownershipFilter === "wishlist" ? "wishlist" : "owned"}&returnTo=%2Fboard-games`}
+                  to={`${media.itemPath}/new?ownership=${state.ownershipFilter === "wishlist" ? "wishlist" : "owned"}&returnTo=${returnToShelf}`}
                   className={actionLinkClasses}
                 >
                   <span className="inline-flex items-center gap-2">
                     <Plus className="h-4 w-4" aria-hidden="true" />
-                    Add Board Game
+                    Add {media.title}
                   </span>
                 </Link>
               ) : null}
@@ -188,19 +196,19 @@ export function BoardGamesPage() {
                 onChange={(cardSize) => updateState({ cardSize })}
               />
               <ShelfDisplayToggle
-                id="board-games-show-category-tags"
-                label="Show Category Tags"
+                id="catalog-show-category-tags"
+                label={`Show ${media.categoryLabel} Tags`}
                 checked={state.showGenreTags}
                 onChange={(showGenreTags) => updateState({ showGenreTags })}
               />
               <ShelfDisplayToggle
-                id="board-games-show-category-shelf"
-                label="Show Category Shelf"
+                id="catalog-show-category-shelf"
+                label={`Show ${media.categoryLabel} Shelf`}
                 checked={state.showGenreShelf}
                 onChange={(showGenreShelf) => updateState({ showGenreShelf })}
               />
               <ShelfDisplayToggle
-                id="board-games-show-ratings"
+                id="catalog-show-ratings"
                 label="Show Ratings"
                 checked={state.showRatings}
                 onChange={(showRatings) => updateState({ showRatings })}
@@ -220,7 +228,7 @@ export function BoardGamesPage() {
         >
           <div className={filterFieldGridClasses}>
             <ShelfSearchField
-              id="board-games-search"
+              id="catalog-search"
               name="search"
               label="Search"
               value={state.searchQuery}
@@ -237,13 +245,13 @@ export function BoardGamesPage() {
 
             <Select
               id="filter-category"
-              label="Category"
+              label={media.categoryLabel}
               value={state.filterGenre}
               onChange={(event) =>
                 updateState({ filterGenre: event.target.value })
               }
               options={[
-                { value: "ALL", label: "All Categories" },
+                { value: "ALL", label: `All ${media.pluralCategoryLabel}` },
                 ...availableCategories.map((category) => ({
                   value: category,
                   label: category,
@@ -258,7 +266,7 @@ export function BoardGamesPage() {
               onChange={(event) =>
                 updateState({ sortBy: event.target.value as SortOption })
               }
-              options={[...boardGameSortOptions]}
+              options={getSortOptions(media)}
             />
           </div>
         </FilterDrawer>
@@ -268,45 +276,41 @@ export function BoardGamesPage() {
         <section className="space-y-6">
           {loading ? (
             <LoadingState
-              title="Loading Board Games"
-              description="Pulling in game boxes, filters, and ratings for the shelf."
+              title={`Loading ${media.pluralTitle}`}
+              description={media.loadingDescription}
               variant="shelf"
               cardCount={8}
             />
           ) : error ? (
             <BookShelfState
-              title="Board Games Could Not Load"
+              title={`${media.pluralTitle} Could Not Load`}
               description={`The catalog request failed: ${error}`}
             />
-          ) : visibleBoardGames.length === 0 ? (
+          ) : visibleItems.length === 0 ? (
             <BookShelfState
               title={
                 state.ownershipFilter === "wishlist"
-                  ? "No Wishlist Board Games Yet"
-                  : "No Board Games Yet"
+                  ? `No Wishlist ${media.pluralTitle} Yet`
+                  : `No ${media.pluralTitle} Yet`
               }
               description={
                 state.ownershipFilter === "wishlist"
-                  ? "Add the first wishlist game to track what should join game night next."
-                  : "Start building your board game shelf by adding the first game."
+                  ? media.emptyWishlistDescription
+                  : `Start building your ${media.label} shelf by adding the first one.`
               }
               action={canEdit ? (
                 <Link
-                  to={
-                    state.ownershipFilter === "wishlist"
-                      ? "/board-game/new?ownership=wishlist&returnTo=%2Fboard-games"
-                      : "/board-game/new?ownership=owned&returnTo=%2Fboard-games"
-                  }
+                  to={`${media.itemPath}/new?ownership=${state.ownershipFilter === "wishlist" ? "wishlist" : "owned"}&returnTo=${returnToShelf}`}
                   className={actionLinkClasses}
                 >
-                  Add Board Game
+                  Add {media.title}
                 </Link>
               ) : undefined}
             />
-          ) : filteredBoardGames.length === 0 ? (
+          ) : filteredItems.length === 0 ? (
             <BookShelfState
               title="No Matches Found"
-              description="Adjust your search or clear filters to see the full game shelf."
+              description="Adjust your search or clear filters to see the full shelf."
               action={
                 <Button
                   variant="secondary"
@@ -326,16 +330,16 @@ export function BoardGamesPage() {
                     <div className="ds-genre-shelf__line" aria-hidden="true" />
                   </div>
                   <BookGrid cardSize={state.cardSize}>
-                    {group.books.map((boardGame) => (
+                    {group.books.map((item) => (
                       <BookCard
-                        key={boardGame.id}
-                        book={boardGame}
+                        key={item.id}
+                        book={item}
                         variant="view"
                         cardSize={state.cardSize}
                         clickable={true}
                         showGenreTag={state.showGenreTags}
                         showRatingPill={state.showRatings}
-                        detailMeta={getBoardGameDetailMeta(boardGame)}
+                        detailMeta={getItemDetailMeta(item)}
                       />
                     ))}
                   </BookGrid>
@@ -344,16 +348,16 @@ export function BoardGamesPage() {
             </div>
           ) : (
             <BookGrid cardSize={state.cardSize}>
-              {filteredBoardGames.map((boardGame) => (
+              {filteredItems.map((item) => (
                 <BookCard
-                  key={boardGame.id}
-                  book={boardGame}
+                  key={item.id}
+                  book={item}
                   variant="view"
                   cardSize={state.cardSize}
                   clickable={true}
                   showGenreTag={state.showGenreTags}
                   showRatingPill={state.showRatings}
-                  detailMeta={getBoardGameDetailMeta(boardGame)}
+                  detailMeta={getItemDetailMeta(item)}
                 />
               ))}
             </BookGrid>

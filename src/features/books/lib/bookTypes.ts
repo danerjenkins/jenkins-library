@@ -21,7 +21,7 @@ export const BOOK_FORMAT_LABELS: Record<BookFormat, string> = {
   other: "Other",
 };
 
-export type MediaType = "book" | "board_game";
+export type MediaType = "book" | "board_game" | "movie" | "video_game";
 
 export const COMMON_GENRES = [
   "Fantasy",
@@ -102,20 +102,24 @@ export interface Book {
   ownershipStatus?: "owned" | "wishlist";
   /** Catalog item type */
   mediaType?: MediaType;
-  /** Board game publisher (optional) */
+  /** Game publisher or movie studio (optional) */
   publisher?: string | null;
-  /** Minimum player count for board games */
+  /** Minimum player count for games */
   minPlayers?: number | null;
-  /** Maximum player count for board games */
+  /** Maximum player count for games */
   maxPlayers?: number | null;
-  /** Typical board game play time in minutes */
+  /** Typical play time or runtime in minutes */
   playTimeMinutes?: number | null;
   /** Recommended minimum age for board games */
   minAge?: number | null;
   /** Board game complexity rating, 1-5 */
   complexity?: number | null;
-  /** Board game category */
+  /** Category or genre for anything that is not a book */
   category?: string | null;
+  /** Console or system for video games */
+  platform?: string | null;
+  /** Age rating for movies and video games, such as PG or E10+ */
+  contentRating?: string | null;
   /** Whether this wishlist book should be prioritized */
   mostWanted?: boolean;
   /** Timestamp when the book was created */

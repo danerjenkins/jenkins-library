@@ -6,6 +6,7 @@ import { Button } from "../../../ui/components/Button";
 import { Input } from "../../../ui/components/Input";
 import { Select } from "../../../ui/components/Select";
 import type { Book } from "../lib/bookTypes";
+import { getCatalogMedia, getItemDetailPath } from "../lib/catalogMedia";
 import { BOOK_FORMAT_LABELS } from "../lib/bookTypes";
 import type { ReaderId } from "../lib/readingListPreferences";
 import type { LibraryMember } from "../../libraries/libraryTypes";
@@ -73,14 +74,14 @@ export function BookDetailContent({
   }) => void;
   onReturnBook: () => void;
 }) {
-  const isBoardGame = book.mediaType === "board_game";
-  const detailPath = isBoardGame ? `/board-game/${book.id}` : `/book/${book.id}`;
+  const media = getCatalogMedia(book.mediaType);
+  const detailPath = getItemDetailPath(book);
   const editBookPath = `${detailPath}/edit?returnTo=${encodeURIComponent(detailPath)}`;
   const editCoverPath = `${editBookPath}&section=cover`;
   const loginToEditPath = `/login?returnTo=${encodeURIComponent(editBookPath)}`;
-  const itemLabel = isBoardGame ? "board game" : "book";
-  const itemTitleLabel = isBoardGame ? "Board game" : "Book";
-  const creatorLabel = isBoardGame ? "Designer" : "Author";
+  const itemLabel = media?.label ?? "book";
+  const itemTitleLabel = media?.title ?? "Book";
+  const creatorLabel = media?.creatorLabel ?? "Author";
   const [draftRating, setDraftRating] = useState(book.currentUserReview?.rating ?? 0);
   const [draftReview, setDraftReview] = useState(book.currentUserReview?.review ?? "");
   const [checkoutBorrowerId, setCheckoutBorrowerId] = useState(
@@ -153,7 +154,7 @@ export function BookDetailContent({
             <div className="book-detail-summary">
               <h1 className="font-display text-3xl font-bold text-stone-900">{book.title}</h1>
               <p className="mt-2 font-sans text-lg text-stone-600">{book.author}</p>
-              {book.seriesName && !isBoardGame ? (
+              {book.seriesName && !media ? (
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-stone-600">
                   <span className="font-medium text-stone-700">Series:</span>
                   <Link
@@ -184,16 +185,16 @@ export function BookDetailContent({
               {book.activeCheckout ? (
                 <Badge variant="amber">Checked out</Badge>
               ) : null}
-              {!isBoardGame && book.finished ? <Badge variant="success">Finished</Badge> : null}
-              {!isBoardGame && book.currentUserHasRead ? <Badge variant="amber">Read by you</Badge> : null}
-              {!isBoardGame ? book.readers
+              {!media && book.finished ? <Badge variant="success">Finished</Badge> : null}
+              {!media && book.currentUserHasRead ? <Badge variant="amber">Read by you</Badge> : null}
+              {!media ? book.readers
                 .filter((reader) => reader.memberId !== activeMember?.id)
                 .map((reader) => (
                   <Badge key={reader.memberId} variant="amber">
                     Read by {reader.displayName}
                   </Badge>
                 )) : null}
-              {!isBoardGame && book.readers.length === 0 ? <Badge variant="amber">To Read</Badge> : null}
+              {!media && book.readers.length === 0 ? <Badge variant="amber">To Read</Badge> : null}
             </div>
 
             {book.description ? (
@@ -428,7 +429,7 @@ export function BookDetailContent({
               </section>
             ) : null}
 
-            {canEdit && !isBoardGame ? (
+            {canEdit && !media ? (
             <section className="ds-panel-surface bg-parchment/75 p-4">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -584,20 +585,20 @@ export function BookDetailContent({
               {book.genre ? (
                 <div>
                   <span className="ds-muted-meta text-sm font-semibold">
-                    {isBoardGame ? "Category" : "Genre"}:
+                    {media?.categoryLabel ?? "Genre"}:
                   </span>
                   <p className="mt-1 text-stone-900">{book.genre}</p>
                 </div>
               ) : null}
 
-              {isBoardGame && book.publisher ? (
+              {media && book.publisher ? (
                 <div>
-                  <span className="ds-muted-meta text-sm font-semibold">Publisher:</span>
+                  <span className="ds-muted-meta text-sm font-semibold">{media.publisherLabel}:</span>
                   <p className="mt-1 text-stone-900">{book.publisher}</p>
                 </div>
               ) : null}
 
-              {isBoardGame ? (
+              {media ? (
                 <div>
                   <span className="ds-muted-meta text-sm font-semibold">{creatorLabel}:</span>
                   <p className="mt-1 text-stone-900">{book.author}</p>
@@ -644,7 +645,7 @@ export function BookDetailContent({
           to={editBookPath}
           className="book-detail-edit-action"
           aria-label={`Edit ${book.title}`}
-          title="Edit book"
+          title={`Edit ${itemLabel}`}
         >
           <Edit className="h-5 w-5" aria-hidden="true" />
         </Link>

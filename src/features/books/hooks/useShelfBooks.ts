@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { getAllBooks, getBoardGames, getWishlistBooks } from "../../../data/bookRepo";
+import { getAllBooks, getCatalogItems, getWishlistBooks } from "../../../data/bookRepo";
 import type { Book } from "../lib/bookTypes";
+import type { CatalogMediaType } from "../lib/catalogMedia";
 
 function mergeBooks(ownedBooks: Book[], wishlistBooks: Book[]) {
   const bookMap = new Map<string, Book>();
@@ -60,7 +61,7 @@ export function useWishlistShelfBooks() {
   return { books, setBooks, loading, reloadBooks: loadBooks };
 }
 
-export function useBoardGameShelfBooks() {
+export function useCatalogShelfItems(mediaType: CatalogMediaType) {
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -69,15 +70,14 @@ export function useBoardGameShelfBooks() {
     try {
       setLoading(true);
       setError(null);
-      const boardGames = await getBoardGames();
-      setBooks(boardGames);
+      setBooks(await getCatalogItems(mediaType));
     } catch (error) {
-      console.error("Failed to load board games:", error);
-      setError(error instanceof Error ? error.message : "Unable to load board games.");
+      console.error("Failed to load catalog items:", error);
+      setError(error instanceof Error ? error.message : "Unable to load this shelf.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [mediaType]);
 
   useEffect(() => {
     void loadBooks();

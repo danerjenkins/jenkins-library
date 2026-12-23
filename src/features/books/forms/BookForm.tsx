@@ -12,6 +12,7 @@ import {
   BookFormIdentityPanel,
   EDIT_BOOK_GENRES,
 } from "./book-form/BookFormCorePanels";
+import { getCatalogMedia } from "../lib/catalogMedia";
 import { useBookFormController } from "./book-form/useBookFormController";
 import "./BookForm.css";
 
@@ -54,7 +55,7 @@ export function BookForm(props: BookFormProps) {
   const { refs, state, actions } = useBookFormController(props);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [canScanIsbn] = useState(canUseMobileIsbnScanner);
-  const isBoardGame = props.mediaType === "board_game";
+  const media = getCatalogMedia(props.mediaType);
   const {
     formRef,
     basicsSectionRef,
@@ -110,11 +111,11 @@ export function BookForm(props: BookFormProps) {
               titleError={state.titleError}
               authorError={state.authorError}
               authorWasAutofilled={state.authorWasAutofilled}
-              authorLabel={isBoardGame ? "Designer" : "Author"}
-              authorPlaceholder={isBoardGame ? "Klaus Teuber..." : "Ursula K. Le Guin..."}
+              authorLabel={media?.creatorLabel ?? "Author"}
+              authorPlaceholder={media?.creatorPlaceholder ?? "Ursula K. Le Guin..."}
               ownershipHelp={
-                isBoardGame
-                  ? "Track whether this game belongs in the library or wishlist."
+                media
+                  ? `Track whether this ${media.label} belongs in the library or wishlist.`
                   : "Track whether this belongs in the library or wishlist."
               }
               onTitleInput={actions.handleTitleInput}
@@ -128,7 +129,7 @@ export function BookForm(props: BookFormProps) {
               onSuggestionSelect={actions.handleSuggestionSelect}
             />
 
-            {!isBoardGame ? (
+            {!media ? (
             <div className="space-y-3 rounded-lg border border-warm-gray bg-parchment/75 p-3">
               <h3 className="text-sm font-semibold text-stone-700">Reading Status</h3>
               <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
@@ -208,7 +209,7 @@ export function BookForm(props: BookFormProps) {
           className={`book-editor-form__panel ${state.activeSection === "metadata" ? "block" : "hidden"}`}
         >
           <div className="book-editor-form__metadata-grid">
-            {!isBoardGame ? (
+            {!media ? (
               <Input
               id="seriesName"
               name="seriesName"
@@ -220,7 +221,7 @@ export function BookForm(props: BookFormProps) {
               autoComplete="off"
             />
             ) : null}
-            {!isBoardGame ? (
+            {!media ? (
               <Input
               id="seriesLabel"
               name="seriesLabel"
@@ -234,9 +235,9 @@ export function BookForm(props: BookFormProps) {
             ) : null}
             <div>
               <label htmlFor="genre" className="mb-1 block text-sm font-medium text-stone-700">
-                {isBoardGame ? "Category" : "Genre"}
+                {media?.categoryLabel ?? "Genre"}
               </label>
-              {isBoardGame ? (
+              {media ? (
                 <input
                   id="genre"
                   name="genre"
@@ -247,7 +248,7 @@ export function BookForm(props: BookFormProps) {
                     actions.handleGenreInput(event.target.value);
                   }}
                   className={fieldClassName}
-                  placeholder="Strategy..."
+                  placeholder={media.categoryPlaceholder}
                   autoComplete="off"
                 />
               ) : (
@@ -266,13 +267,13 @@ export function BookForm(props: BookFormProps) {
                   ))}
                 </select>
               )}
-              {!isBoardGame && state.genreWasAutofilled && props.genre.trim().length > 0 ? (
+              {!media && state.genreWasAutofilled && props.genre.trim().length > 0 ? (
                 <div className="mt-1.5 text-xs text-stone-500">
                   Auto-filled from book metadata. Verify it before saving.
                 </div>
               ) : null}
             </div>
-            {!isBoardGame ? (
+            {!media ? (
               <div>
               <label htmlFor="format" className="mb-1 block text-sm font-medium text-stone-700">
                 Format
@@ -293,7 +294,7 @@ export function BookForm(props: BookFormProps) {
               </select>
             </div>
             ) : null}
-            {!isBoardGame ? (
+            {!media ? (
               <div>
               <label htmlFor="isbn" className="mb-1 block text-sm font-medium text-stone-700">
                 ISBN
@@ -345,7 +346,7 @@ export function BookForm(props: BookFormProps) {
               </div>
             </div>
             ) : null}
-            {!isBoardGame ? (
+            {!media ? (
               <div>
               <label htmlFor="pages" className="mb-1 block text-sm font-medium text-stone-700">
                 Pages
@@ -365,88 +366,135 @@ export function BookForm(props: BookFormProps) {
               />
             </div>
             ) : null}
-            {isBoardGame ? (
+            {media ? (
               <>
                 <Input
                   id="publisher"
                   name="publisher"
-                  label="Publisher"
+                  label={media.publisherLabel}
                   type="text"
                   value={props.publisher ?? ""}
                   onChange={(event) => props.onPublisherChange?.(event.target.value)}
-                  placeholder="Catan Studio..."
+                  placeholder={media.publisherPlaceholder}
                   autoComplete="off"
                 />
-                <Input
-                  id="minPlayers"
-                  name="minPlayers"
-                  label="Min Players"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={props.minPlayers ?? ""}
-                  onChange={(event) => props.onMinPlayersChange?.(event.target.value)}
-                  placeholder="2"
-                  inputMode="numeric"
-                  autoComplete="off"
-                />
-                <Input
-                  id="maxPlayers"
-                  name="maxPlayers"
-                  label="Max Players"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={props.maxPlayers ?? ""}
-                  onChange={(event) => props.onMaxPlayersChange?.(event.target.value)}
-                  placeholder="4"
-                  inputMode="numeric"
-                  autoComplete="off"
-                />
+                {media.fields.includes("players") ? (
+                  <>
+                    <Input
+                      id="minPlayers"
+                      name="minPlayers"
+                      label="Min Players"
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={props.minPlayers ?? ""}
+                      onChange={(event) => props.onMinPlayersChange?.(event.target.value)}
+                      placeholder="2"
+                      inputMode="numeric"
+                      autoComplete="off"
+                    />
+                    <Input
+                      id="maxPlayers"
+                      name="maxPlayers"
+                      label="Max Players"
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={props.maxPlayers ?? ""}
+                      onChange={(event) => props.onMaxPlayersChange?.(event.target.value)}
+                      placeholder="4"
+                      inputMode="numeric"
+                      autoComplete="off"
+                    />
+                  </>
+                ) : null}
                 <Input
                   id="playTimeMinutes"
                   name="playTimeMinutes"
-                  label="Play Time"
+                  label={`${media.timeLabel} (minutes)`}
                   type="number"
                   min="1"
                   step="1"
                   value={props.playTimeMinutes ?? ""}
                   onChange={(event) => props.onPlayTimeMinutesChange?.(event.target.value)}
-                  placeholder="60"
+                  placeholder={media.timePlaceholder}
                   inputMode="numeric"
                   autoComplete="off"
                 />
-                <Input
-                  id="minAge"
-                  name="minAge"
-                  label="Minimum Age"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={props.minAge ?? ""}
-                  onChange={(event) => props.onMinAgeChange?.(event.target.value)}
-                  placeholder="10"
-                  inputMode="numeric"
-                  autoComplete="off"
-                />
-                <Input
-                  id="complexity"
-                  name="complexity"
-                  label="Complexity"
-                  type="number"
-                  min="1"
-                  max="5"
-                  step="0.1"
-                  value={props.complexity ?? ""}
-                  onChange={(event) => props.onComplexityChange?.(event.target.value)}
-                  placeholder="2.3"
-                  inputMode="decimal"
-                  autoComplete="off"
-                />
+                {media.fields.includes("minAge") ? (
+                  <Input
+                    id="minAge"
+                    name="minAge"
+                    label="Minimum Age"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={props.minAge ?? ""}
+                    onChange={(event) => props.onMinAgeChange?.(event.target.value)}
+                    placeholder="10"
+                    inputMode="numeric"
+                    autoComplete="off"
+                  />
+                ) : null}
+                {media.fields.includes("complexity") ? (
+                  <Input
+                    id="complexity"
+                    name="complexity"
+                    label="Complexity"
+                    type="number"
+                    min="1"
+                    max="5"
+                    step="0.1"
+                    value={props.complexity ?? ""}
+                    onChange={(event) => props.onComplexityChange?.(event.target.value)}
+                    placeholder="2.3"
+                    inputMode="decimal"
+                    autoComplete="off"
+                  />
+                ) : null}
+                {media.fields.includes("platform") ? (
+                  <Input
+                    id="platform"
+                    name="platform"
+                    label="Platform"
+                    type="text"
+                    value={props.platform ?? ""}
+                    onChange={(event) => props.onPlatformChange?.(event.target.value)}
+                    placeholder="Nintendo Switch..."
+                    autoComplete="off"
+                  />
+                ) : null}
+                {media.fields.includes("publishedYear") ? (
+                  <Input
+                    id="publishedYear"
+                    name="publishedYear"
+                    label="Release Year"
+                    type="number"
+                    min="1870"
+                    step="1"
+                    value={props.publishedYear ?? ""}
+                    onChange={(event) => props.onPublishedYearChange?.(event.target.value)}
+                    placeholder="2001"
+                    inputMode="numeric"
+                    autoComplete="off"
+                  />
+                ) : null}
+                {media.fields.includes("contentRating") ? (
+                  <Input
+                    id="contentRating"
+                    name="contentRating"
+                    label="Content Rating"
+                    type="text"
+                    value={props.contentRating ?? ""}
+                    onChange={(event) => props.onContentRatingChange?.(event.target.value)}
+                    placeholder={media.contentRatingPlaceholder}
+                    autoComplete="off"
+                  />
+                ) : null}
               </>
             ) : null}
           </div>
-          {!isBoardGame && (props.seriesName.trim() || props.seriesLabel.trim()) ? (
+          {!media && (props.seriesName.trim() || props.seriesLabel.trim()) ? (
             <button
               type="button"
               onClick={props.onClearSeries}
@@ -464,8 +512,8 @@ export function BookForm(props: BookFormProps) {
             type="button"
             className="book-editor-floating-button book-editor-floating-button--danger"
             onClick={props.onDelete}
-            aria-label="Delete book"
-            title="Delete book"
+            aria-label={`Delete ${media?.label ?? "book"}`}
+            title={`Delete ${media?.label ?? "book"}`}
           >
             <Trash2 className="h-5 w-5" aria-hidden="true" />
           </button>
